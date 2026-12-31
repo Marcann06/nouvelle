@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pour Jade</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #0b0b1a; color: #fff;
+    font-family: Georgia, serif; text-align: center;
+    overflow: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  section {
+    position: relative; z-index: 2;
+    height: 100dvh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  h1 { font-size: clamp(1.8rem, 8vw, 2.6rem); margin-bottom: 28px; }
+  #minuteur {
+    margin: 0 0 8px; color: #ffe39a;
+    font-size: clamp(2rem, 9vw, 3rem); font-variant-numeric: tabular-nums;
+    letter-spacing: .08em; text-shadow: 0 0 18px #ffd16688;
+  }
+  #message-minuit {
+    min-height: 1.5em; margin: 0 0 14px; color: #fff2c2;
+    font-size: clamp(.95rem, 4vw, 1.15rem);
+    transition: color .2s ease, transform .2s ease;
+  }
+  #message-minuit.warning { color: #ffcf8a; transform: scale(1.05); }
+  #btn {
+    padding: 16px 32px; font-size: 1.1rem; border: none;
+    border-radius: 28px; background: #ffd166; cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px #ffd16655; }
+  #btn.ready { box-shadow: 0 0 20px #ffd16688, 0 0 38px #ffd16644; }
+  #btn:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  #ciel { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .star {
+    position: absolute; width: var(--size); height: var(--size);
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 0 8px 2px #c8dcff99;
+    animation: twinkle var(--duration) ease-in-out var(--delay) infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: .25; transform: scale(.7); }
+    50% { opacity: 1; transform: scale(1.25); }
+  }
+  .meteor {
+    position: absolute; top: var(--top); left: var(--left);
+    width: var(--length); height: var(--thickness); border-radius: 50%;
+    opacity: 0;
+    background: linear-gradient(90deg, transparent, #d9edff99, #fff);
+    box-shadow: 0 0 8px #fff;
+    transform: rotate(135deg);
+    transform-origin: left center;
+    transition: opacity .4s ease;
+    animation: meteor-flight var(--duration) linear var(--delay) infinite;
+  }
+  #ciel.no-meteors .meteor { opacity: 0; animation: none; }
+  @keyframes meteor-flight {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(135deg); }
+    3% { opacity: 1; }
+    18% { opacity: 0; transform: translate3d(-38vw, 38vh, 0) rotate(135deg); }
+    100% { opacity: 0; transform: translate3d(-38vw, 38vh, 0) rotate(135deg); }
+  }
+  #etoile-voyageuse {
+    position: fixed; z-index: 4; left: var(--start-x); top: var(--start-y);
+    color: #fff; font-size: 2rem; line-height: 1;
+    text-shadow: 0 0 8px #fff, 0 0 20px #9bdcff, 0 0 40px #72c5ff;
+    transform: translate(-50%, -50%) rotate(var(--angle));
+    animation: voyage-etoile 2.2s cubic-bezier(.4, 0, .25, 1) forwards;
+  }
+  #etoile-voyageuse::after {
+    content: ""; position: absolute; left: -180px; top: 50%;
+    width: 180px; height: 4px; transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, #9bdcff88, #b7e8ff, #fff);
+    filter: drop-shadow(0 0 8px #9bdcff);
+  }
+  @keyframes voyage-etoile {
+    0% {
+      left: var(--start-x); top: var(--start-y); opacity: 0;
+      transform: translate(-50%, -50%) rotate(var(--angle)) scale(.45);
+    }
+    10% { opacity: 1; }
+    100% {
+      left: var(--end-x); top: var(--end-y); opacity: 1;
+      transform: translate(-50%, -50%) rotate(var(--angle)) scale(1.3);
+    }
+  }
+  .impact-burst {
+    position: fixed; z-index: 4; width: 1px; height: 1px;
+    pointer-events: none;
+  }
+  .impact-burst::before {
+    content: ""; position: absolute; left: 0; top: 0;
+    width: 84px; height: 84px; border: 2px solid #fff8d6;
+    border-radius: 50%; box-shadow: 0 0 28px #ffe29a;
+    transform: translate(-50%, -50%) scale(.1);
+    animation: impact-ring .85s ease-out both;
+  }
+  .impact-spark {
+    position: absolute; left: 0; top: 0; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--color);
+    box-shadow: 0 0 12px 3px var(--color);
+    animation: impact-spark .85s cubic-bezier(.12, .75, .3, 1) both;
+  }
+  @keyframes impact-ring {
+    to { opacity: 0; transform: translate(-50%, -50%) scale(1.8); }
+  }
+  @keyframes impact-spark {
+    from { opacity: 1; transform: translate(-50%, -50%) scale(.3); }
+    to {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.1);
+    }
+  }
+  #fin { display: none; }
+  #message {
+    max-width: 90vw; font-size: clamp(1.1rem, 5vw, 1.5rem);
+    line-height: 1.8; min-height: 40vh;
+    transition: opacity 1.8s ease, transform 1.8s ease, filter 1.8s ease;
+  }
+  #message.fade-out { opacity: 0; transform: translateY(-10px); filter: blur(5px); }
+  .word { display: inline-block; white-space: nowrap; margin-right: .28em; }
+  .letter {
+    display: inline-block;
+    opacity: 0;
+    animation: letter-in .48s both;
+  }
+  @keyframes letter-in {
+    from { opacity: 0; transform: translateY(.45em); filter: blur(5px); }
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+  #finale {
+    position: fixed; inset: 0; z-index: 3; display: none;
+    place-items: center; padding: 24px; pointer-events: none;
+    color: #fff5c4; font-size: clamp(2.4rem, 10vw, 5.5rem);
+    font-weight: bold; text-shadow: 0 0 12px #fff, 0 0 32px #ffb703,
+      0 0 65px #ff6b00;
+  }
+  #finale-content {
+    display: flex; flex-direction: column; align-items: center;
+    gap: clamp(16px, 4vh, 36px);
+  }
+  #heart-frame {
+    position: relative; display: grid; place-items: center;
+    width: min(84vw, 400px); height: min(42vh, 360px);
+    filter: drop-shadow(0 0 18px #ffcf5a88);
+  }
+  #heart-frame svg {
+    position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%;
+    overflow: visible;
+  }
+  .heart-outline {
+    fill: #ffcf5a12; stroke: #ffe39a; stroke-width: 2.5;
+    stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 340; stroke-dashoffset: 340;
+    animation: draw-heart 1.4s ease-out .2s forwards;
+  }
+  @keyframes draw-heart { to { stroke-dashoffset: 0; } }
+  #image-2027 {
+    z-index: 1; display: block; height: min(38vh, 330px);
+    max-width: min(60vw, 240px); object-fit: contain;
+    border: 3px solid #ffe39a; border-radius: 18px;
+    box-shadow: 0 0 18px #ffd166aa, 0 0 40px #ffb70366;
+  }
+  #heart-frame .sparkle {
+    position: absolute; z-index: 3; left: var(--x); top: var(--y);
+    color: var(--color); font-size: var(--size); line-height: 1;
+    text-shadow: 0 0 8px currentColor, 0 0 18px currentColor;
+    animation: heart-sparkle 1.5s ease-in-out var(--delay) infinite;
+  }
+  @keyframes heart-sparkle {
+    0%, 100% { opacity: .25; transform: translate(-50%, -50%) scale(.65) rotate(0); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.25) rotate(35deg); }
+  }
+  #finale.show { display: grid; animation: finale-in 1s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes finale-in {
+    from { opacity: 0; transform: scale(.55); filter: blur(12px); }
+    to { opacity: 1; transform: scale(1); filter: blur(0); }
+  }
+  canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    #btn, #message { transition-duration: .3s; }
+    .letter { animation-duration: .01ms; }
+    #finale.show { animation-duration: .01ms; }
+    #etoile-voyageuse { animation-duration: .5s; }
+    .impact-burst::before, .impact-spark { animation-duration: .5s; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ciel" aria-hidden="true"></div>
+<section id="accueil">
+  <h1>Mon BB, j'ai un truc pour toi🫵🏾 ✨</h1>
+  <p id="minuteur" role="timer" aria-label="Temps restant avant l’activation">00:00:00</p>
+  <p id="message-minuit" aria-live="polite">Le bouton se débloque à minuit, bby ✨</p>
+  <button id="btn">Clique ici</button>
+</section>
+
+<section id="fin">
+  <p id="message"></p>
+</section>
+
+<div id="finale" aria-live="assertive">
+  <div id="finale-content">
+    <div id="heart-frame">
+      <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <path class="heart-outline" d="M50 92 C42 84 7 60 5 37 C3 19 16 9 30 11 C40 12 47 19 50 28 C53 19 60 12 70 11 C84 9 97 19 95 37 C93 60 58 84 50 92 Z" />
+      </svg>
+      <img id="image-2027" src="paris-2027.jpg" alt="Nous deux devant la tour Eiffel">
+      <div id="heart-sparkles" aria-hidden="true"></div>
+    </div>
+    <span id="finale-text">Bonne année 2027 ❤️</span>
+  </div>
+</div>
+<canvas id="feu"></canvas>
+
+<script>
+const message = "Mon amour j'ai passé une très bonne année à tes côtés c'était incroyable et on est allés en France ensemble et j'ai découvert beaucoup de choses avec toi merci de m'avoir accompagné durant toute cette année et alors qu'on entre en 2027 je souhaite que cette année se déroule bien pour nous et nos projets je t'aime et te souhaite une bonne année mon amour ❤️🫂";
+
+const msg = document.getElementById("message");
+const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+const clickAllowedAt = Date.parse("2027-01-01T00:00:00+01:00");
+const countdown = document.getElementById("minuteur");
+const countdownMessage = document.getElementById("message-minuit");
+const startButton = document.getElementById("btn");
+let warningTimeout;
+let countdownTimer;
+
+function actualiserMinuteur() {
+  const remaining = Math.max(0, clickAllowedAt - Date.now());
+  const hours = Math.floor(remaining / 3_600_000);
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+  const seconds = Math.floor((remaining % 60_000) / 1_000);
+  countdown.textContent = [hours, minutes, seconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+
+  if (remaining === 0) {
+    clearInterval(countdownTimer);
+    startButton.classList.add("ready");
+    countdownMessage.classList.remove("warning");
+    countdownMessage.textContent = "C'est parti ! Tu peux cliquer, bb ❤️";
+  }
+}
+
+countdownTimer = window.setInterval(actualiserMinuteur, 1000);
+actualiserMinuteur();
+
+function creerCielEtoile() {
+  const sky = document.getElementById("ciel");
+  for (let i = 0; i < 115; i++) {
+    const star = document.createElement("i");
+    star.className = "star";
+    star.style.left = `${Math.random() * 100}%`;
+    star.style.top = `${Math.random() * 100}%`;
+    star.style.setProperty("--size", `${1 + Math.random() * 2.3}px`);
+    star.style.setProperty("--duration", `${2.2 + Math.random() * 4}s`);
+    star.style.setProperty("--delay", `${-Math.random() * 5}s`);
+    sky.append(star);
+  }
+
+  for (let i = 0; i < 12; i++) {
+    const meteor = document.createElement("i");
+    const large = i % 3 === 0;
+    const duration = 7 + Math.random() * 7;
+    meteor.className = "meteor";
+    meteor.style.setProperty("--left", `${25 + Math.random() * 85}%`);
+    meteor.style.setProperty("--top", `${Math.random() * 58}%`);
+    meteor.style.setProperty("--length", `${large ? 75 + Math.random() * 65 : 24 + Math.random() * 38}px`);
+    meteor.style.setProperty("--thickness", large ? "2px" : "1px");
+    meteor.style.setProperty("--duration", `${duration}s`);
+    meteor.style.setProperty("--delay", `${-Math.random() * duration}s`);
+    sky.append(meteor);
+  }
+}
+
+async function lancerEtoileVers(button) {
+  const bounds = button.getBoundingClientRect();
+  const endX = bounds.left + bounds.width / 2;
+  const endY = bounds.top + bounds.height / 2;
+  const startX = window.innerWidth * .92;
+  const startY = window.innerHeight * .12;
+  const angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI;
+  const star = document.createElement("span");
+  star.id = "etoile-voyageuse";
+  star.setAttribute("aria-hidden", "true");
+  star.textContent = "✦";
+  star.style.setProperty("--start-x", `${startX}px`);
+  star.style.setProperty("--start-y", `${startY}px`);
+  star.style.setProperty("--end-x", `${endX}px`);
+  star.style.setProperty("--end-y", `${endY}px`);
+  star.style.setProperty("--angle", `${angle}deg`);
+  document.body.append(star);
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  await wait(reducedMotion ? 550 : 2250);
+  star.remove();
+
+  const burst = document.createElement("div");
+  burst.className = "impact-burst";
+  burst.style.left = `${endX}px`;
+  burst.style.top = `${endY}px`;
+  burst.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 28; i++) {
+    const spark = document.createElement("i");
+    const angle = Math.PI * 2 * i / 28;
+    const distance = 35 + Math.random() * 65;
+    spark.className = "impact-spark";
+    spark.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
+    spark.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
+    spark.style.setProperty("--color", `hsl(${40 + Math.random() * 35}, 100%, ${65 + Math.random() * 25}%)`);
+    burst.append(spark);
+  }
+  document.body.append(burst);
+  await wait(reducedMotion ? 500 : 900);
+  burst.remove();
+}
+
+function afficherMessage(stagger) {
+  let index = 0;
+  const words = message.split(/\s+/);
+
+  msg.setAttribute("aria-label", message);
+  for (const word of words) {
+    const wordElement = document.createElement("span");
+    wordElement.className = "word";
+    for (const character of Array.from(word)) {
+      const letter = document.createElement("span");
+      letter.className = "letter";
+      letter.style.animationDelay = `${index++ * stagger}ms`;
+      letter.textContent = character;
+      wordElement.append(letter);
+    }
+    msg.append(wordElement);
+  }
+  return index;
+}
+
+function ajouterPaillettesAuCoeur() {
+  const container = document.getElementById("heart-sparkles");
+  const positions = [
+    [50, 2], [74, 8], [94, 27], [99, 50], [91, 74], [74, 93],
+    [50, 99], [26, 93], [9, 74], [1, 50], [6, 27], [26, 8],
+  ];
+
+  for (const [x, y] of positions) {
+    const sparkle = document.createElement("span");
+    sparkle.className = "sparkle";
+    sparkle.textContent = "✦";
+    sparkle.style.setProperty("--x", `${x}%`);
+    sparkle.style.setProperty("--y", `${y}%`);
+    sparkle.style.setProperty("--size", `${12 + Math.random() * 10}px`);
+    sparkle.style.setProperty("--delay", `${-Math.random() * 1.5}s`);
+    sparkle.style.setProperty("--color", Math.random() > .5 ? "#fff4c2" : "#ffd166");
+    container.append(sparkle);
+  }
+}
+
+function feuxDArtifice() {
+  const canvas = document.getElementById("feu");
+  const context = canvas.getContext("2d");
+  const particles = [];
+  let width = 0;
+  let height = 0;
+  let animationFrame;
+
+  function resize() {
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * pixelRatio;
+    canvas.height = height * pixelRatio;
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  }
+
+  function explode(x, y, count, hue, power) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * .08;
+      const speed = power * (.55 + Math.random() * .65);
+      particles.push({
+        x, y, previousX: x, previousY: y,
+        dx: Math.cos(angle) * speed,
+        dy: Math.sin(angle) * speed,
+        life: 75 + Math.random() * 35,
+        maxLife: 110,
+        size: 1.4 + Math.random() * 2.3,
+        hue: hue + Math.random() * 38,
+      });
+    }
+  }
+
+  function draw() {
+    context.clearRect(0, 0, width, height);
+    context.globalCompositeOperation = "lighter";
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const particle = particles[i];
+      particle.previousX = particle.x;
+      particle.previousY = particle.y;
+      particle.x += particle.dx;
+      particle.y += particle.dy;
+      particle.dx *= .992;
+      particle.dy = particle.dy * .992 + .025;
+      particle.life--;
+
+      const alpha = Math.max(particle.life / particle.maxLife, 0);
+      context.beginPath();
+      context.moveTo(particle.previousX, particle.previousY);
+      context.lineTo(particle.x, particle.y);
+      context.strokeStyle = `hsla(${particle.hue}, 100%, 68%, ${alpha})`;
+      context.lineWidth = particle.size;
+      context.shadowBlur = 14;
+      context.shadowColor = `hsl(${particle.hue}, 100%, 65%)`;
+      context.stroke();
+
+      if (particle.life <= 0) particles.splice(i, 1);
+    }
+
+    context.globalCompositeOperation = "source-over";
+    context.shadowBlur = 0;
+    animationFrame = requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+  draw();
+
+  const ambient = window.setInterval(() => {
+    explode(
+      width * (.12 + Math.random() * .76),
+      height * (.12 + Math.random() * .42),
+      110,
+      Math.random() * 360,
+      3.2
+    );
+  }, 900);
+
+  return {
+    finale() {
+      clearInterval(ambient);
+      particles.length = 0;
+      context.clearRect(0, 0, width, height);
+      const title = document.getElementById("finale-text").getBoundingClientRect();
+      explode(title.left + title.width / 2, title.top + title.height / 2, 420, 43, 8.5);
+    },
+    stop() {
+      clearInterval(ambient);
+      cancelAnimationFrame(animationFrame);
+      window.removeEventListener("resize", resize);
+    },
+  };
+}
+
+creerCielEtoile();
+
+document.getElementById("btn").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (Date.now() < clickAllowedAt) {
+    clearTimeout(warningTimeout);
+    countdownMessage.textContent = "Non, non, non, trop tôt bb ! 😘";
+    countdownMessage.classList.add("warning");
+    warningTimeout = window.setTimeout(() => {
+      if (Date.now() >= clickAllowedAt) {
+        actualiserMinuteur();
+        return;
+      }
+      countdownMessage.textContent = "Le bouton se débloque à minuit, bby ✨";
+      countdownMessage.classList.remove("warning");
+    }, 2500);
+    return;
+  }
+
+  button.disabled = true;
+  document.getElementById("ciel").classList.add("no-meteors");
+  await lancerEtoileVers(button);
+  document.getElementById("accueil").style.display = "none";
+  document.getElementById("fin").style.display = "flex";
+  const fireworks = feuxDArtifice();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stagger = reducedMotion ? 0 : 18;
+  const characterCount = afficherMessage(stagger);
+  const revealDuration = reducedMotion ? 50 : (characterCount - 1) * stagger + 520;
+  const fadeDuration = reducedMotion ? 300 : 1800;
+
+  await wait(revealDuration);
+  await wait(15000);
+  msg.classList.add("fade-out");
+  await wait(fadeDuration);
+
+  ajouterPaillettesAuCoeur();
+  document.getElementById("finale").classList.add("show");
+  fireworks.finale();
+});
+</script>
+</body>
+</html>
